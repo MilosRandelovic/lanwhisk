@@ -1,0 +1,5 @@
+Rapid7 Recog
+https://github.com/rapid7/recog
+Commit: 1714aaed118861b4567bb6754920b4b929f59380
+File: xml/mdns_device-info_txt.xml (unmodified)
+Licence: BSD-2-Clause; see Recog-LICENSE.txt

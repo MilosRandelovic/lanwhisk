@@ -1,0 +1,91 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  release:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout lanwhisk
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Checkout Homebrew tap
+        uses: actions/checkout@v7
+        with:
+          repository: MilosRandelovic/homebrew-lanwhisk
+          path: homebrew-lanwhisk
+          token: ${{ secrets.HOMEBREW_LANWHISK_PAT }}
+
+      - name: Extract and validate version
+        id: version
+        run: |
+          VERSION=$(sed -n 's/^SHORT_VERSION="\(.*\)"$/\1/p' scripts/common.sh)
+          TAG="v$VERSION"
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            echo "::error::Tag $TAG already exists. Bump SHORT_VERSION before merging to main."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      # A release is always signed, provisioned and notarized, so a missing secret stops it here, before anything is built.
+      - name: Require signing, provisioning and notarization secrets
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          MACOS_PROVISION_PROFILE: ${{ secrets.MACOS_PROVISION_PROFILE }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          for name in MACOS_CERT_P12 MACOS_CERT_PASSWORD MACOS_PROVISION_PROFILE APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name secret is not set. A release is always signed, provisioned and notarized."
+              exit 1
+            fi
+          done
+
+      - name: Import Developer ID certificate
+        uses: apple-actions/import-codesign-certs@v7
+        with:
+          p12-file-base64: ${{ secrets.MACOS_CERT_P12 }}
+          p12-password: ${{ secrets.MACOS_CERT_PASSWORD }}
+
+      - name: Write provisioning profile
+        env:
+          MACOS_PROVISION_PROFILE: ${{ secrets.MACOS_PROVISION_PROFILE }}
+        run: printf '%s' "$MACOS_PROVISION_PROFILE" | base64 --decode > "$RUNNER_TEMP/LanWhisk.provisionprofile"
+
+      - name: Build release and update cask
+        run: make release
+        env:
+          PROVISIONING_PROFILE: ${{ runner.temp }}/LanWhisk.provisionprofile
+          NOTARY_APPLE_ID: ${{ secrets.APPLE_ID }}
+          NOTARY_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          NOTARY_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          TAP_CASK: homebrew-lanwhisk/Casks/lanwhisk.rb
+
+      - name: Create GitHub release
+        run: gh release create "$RELEASE_TAG" LanWhisk.zip --target "$GITHUB_SHA" --generate-notes --title "$RELEASE_TAG"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+
+      - name: Open cask update pull request
+        uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ secrets.HOMEBREW_LANWHISK_PAT }}
+          path: homebrew-lanwhisk
+          commit-message: "Update Homebrew cask for release ${{ steps.version.outputs.tag }}"
+          title: "Update Homebrew cask for release ${{ steps.version.outputs.tag }}"
+          body: "Automated cask version and checksum update for ${{ steps.version.outputs.tag }}."
+          branch: release/update_cask_${{ steps.version.outputs.tag }}
+          delete-branch: true
