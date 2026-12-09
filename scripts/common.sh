@@ -4,7 +4,7 @@
 # build-app.sh and release.sh call assemble_bundle. build-signed-app.sh takes only SHORT_VERSION and
 # BUILD_VERSION and lets Xcode assemble its bundle from project.yml.
 APP_NAME="LanWhisk"
-SHORT_VERSION="0.1.0"
+SHORT_VERSION="1.0.0"
 BUILD_VERSION="1"
 MIN_MACOS="14.0"
 ICON_NAME="AppIcon"
