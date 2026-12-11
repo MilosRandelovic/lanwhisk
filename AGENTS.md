@@ -54,7 +54,7 @@ The rest of `scripts/build-app.sh` and `assemble_bundle` is exercised only by `m
 
 A test cannot run `scripts/coverage.sh` for real, because the script runs the whole suite, that test included, so a test runs a copy against stand-ins for `swift` and `xcrun` to exercise its choice of test bundle and its missing-input check, and the copy runs `scripts/check-coverage.sh` on fixture reports.
 
-No test reads the workflows or the Makefile, signs, notarizes or runs the release workflow, so a release is the first run of its steps, its secret check and the tag check's passing branch included, against Apple and GitHub; the only lines a test compares as text are `scripts/common.sh`'s `write_info_plist` call line, `project.yml`'s bundle identifier and the deployment-target lines in `scripts/common.sh`, `project.yml` and `Package.swift`.
+No test reads the workflows or the Makefile, signs, notarizes or runs the release workflow, so a release is the first run of its steps, its secret check and the tag check's passing branch included, against Apple and GitHub; the only script and build-file lines a test compares as text are `scripts/common.sh`'s `write_info_plist` call line, `project.yml`'s bundle identifier and the deployment-target lines in `scripts/common.sh`, `project.yml` and `Package.swift`.
 
 Tooling fixtures cover registry parsing, a failed refresh leaving the bundled file untouched, signatures and profiles that must fail verification as a provisioned build or as a release, and each `lanwhisk-tool` command through injected subprocess and download results.
 
