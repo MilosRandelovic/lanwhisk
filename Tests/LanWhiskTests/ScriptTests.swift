@@ -85,7 +85,6 @@ final class CoverageRunTests: XCTestCase {
       withoutProfile.result.standardError, "error: coverage input is missing: \(withoutProfile.root.path)/build/codecov/default.profdata\n")
     XCTAssertEqual(withoutProfile.binaries, [])
   }
-
 }
 
 final class AppMetadataTests: XCTestCase {
