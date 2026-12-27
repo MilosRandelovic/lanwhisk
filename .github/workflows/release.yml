@@ -30,7 +30,7 @@ jobs:
           VERSION=$(sed -n 's/^SHORT_VERSION="\(.*\)"$/\1/p' scripts/common.sh)
           TAG="v$VERSION"
           if git show-ref --verify --quiet "refs/tags/$TAG"; then
-            echo "::error::Tag $TAG already exists. Bump SHORT_VERSION before merging to main."
+            echo "::error::Tag $TAG already exists. A change that ships bumps SHORT_VERSION before it merges; a change with nothing to ship stops here."
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
