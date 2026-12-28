@@ -8,6 +8,7 @@
 # Without the profile or the certificate it stops before building anything.
 #
 # Environment:
+#   SHORT_VERSION         the version to build (default: the latest version tag, or 0.0.0 when there is none)
 #   PROVISIONING_PROFILE  the Developer ID provisioning profile to embed (required); a relative path is
 #                         read from the repository root
 #   SIGN_IDENTITY         signing identity to use instead of the first Developer ID found

@@ -4,10 +4,15 @@
 # build-app.sh and release.sh call assemble_bundle. build-signed-app.sh takes only SHORT_VERSION and
 # BUILD_VERSION and lets Xcode assemble its bundle from project.yml.
 APP_NAME="LanWhisk"
-SHORT_VERSION="1.0.0"
 BUILD_VERSION="1"
 MIN_MACOS="14.0"
 ICON_NAME="AppIcon"
+
+# The version a build carries. release.yml passes the one it worked out from the pull requests' semver labels; any other
+# build takes the latest version tag its checkout has, or 0.0.0 when it has none.
+SHORT_VERSION="${SHORT_VERSION:-$(git -C "$(dirname "${BASH_SOURCE[0]}")" describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)}"
+SHORT_VERSION="${SHORT_VERSION#v}"
+SHORT_VERSION="${SHORT_VERSION:-0.0.0}"
 
 # Copy the committed Info.plist to DESTINATION with the version written in. The committed file
 # carries Xcode build-setting placeholders, which only the provisioned build's xcodebuild resolves.
