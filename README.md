@@ -64,7 +64,7 @@ make app
 
 `make coverage` is `make test` with the minimum coverage percentages set in `scripts/coverage.sh` enforced; CI runs it with `make lint` and `make app`. See [AGENTS.md](AGENTS.md) for architecture, invariants and validation boundaries. Tests use fixtures and local subprocesses rather than the real LAN. Visual verification and live-network testing remain manual.
 
-Every push to `main` starts the release workflow. It rejects a version whose tag already exists, so a change that ships bumps the version and adds its `CHANGELOG.md` entry; a version without a tag proceeds to a signed and notarized release artifact and GitHub release, then opens an update for the [Homebrew cask](https://github.com/MilosRandelovic/homebrew-lanwhisk/blob/main/Casks/lanwhisk.rb). Publishing requires the configured signing credentials; local builds remain ad-hoc signed or development-provisioned.
+Every push to `main` starts the release workflow. It works out the next version from the semver labels of the pull requests merged since the last release: `semver:major`, `semver:minor`, `semver:patch`, or `semver:none` for a change that ships nothing; a pull request with no semver label counts as minor. When one of them ships something, the workflow builds a signed and notarized release artifact and creates the GitHub release, with the lines `CHANGELOG.md` gained since the last one as its notes, then opens an update for the [Homebrew cask](https://github.com/MilosRandelovic/homebrew-lanwhisk/blob/main/Casks/lanwhisk.rb). Publishing requires the configured signing credentials; local builds remain ad-hoc signed or development-provisioned.
 
 ## Identification data
 

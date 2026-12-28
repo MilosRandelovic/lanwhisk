@@ -4,12 +4,16 @@ on:
   push:
     branches: [main]
 
+# One release at a time, because two runs that overlap could work out the same version.
+concurrency:
+  group: release
+
 jobs:
   release:
     runs-on: macos-latest
     permissions:
       contents: write
-      pull-requests: write
+      pull-requests: read
     steps:
       - name: Checkout lanwhisk
         uses: actions/checkout@v7
@@ -17,27 +21,27 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
+      # From the semver labels of the pull requests merged since the last version tag. When none of them ships anything,
+      # skip is true. Every later step reads it in its if, so a step added here needs one too.
+      # This step stays in this job rather than in one of its own on Ubuntu, because re-running only the failed release
+      # job would then reuse the version worked out earlier, which a later merge may have released since.
+      - name: Work out the next version
+        id: version
+        uses: MilosRandelovic/ci-actions/actions/git-version-auto@main
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Checkout Homebrew tap
+        if: steps.version.outputs.skip == 'false'
         uses: actions/checkout@v7
         with:
           repository: MilosRandelovic/homebrew-lanwhisk
           path: homebrew-lanwhisk
           token: ${{ secrets.HOMEBREW_LANWHISK_PAT }}
 
-      - name: Extract and validate version
-        id: version
-        run: |
-          VERSION=$(sed -n 's/^SHORT_VERSION="\(.*\)"$/\1/p' scripts/common.sh)
-          TAG="v$VERSION"
-          if git show-ref --verify --quiet "refs/tags/$TAG"; then
-            echo "::error::Tag $TAG already exists. A change that ships bumps SHORT_VERSION before it merges; a change with nothing to ship stops here."
-            exit 1
-          fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-
       # A release is always signed, provisioned and notarized, so a missing secret stops it here, before anything is built.
       - name: Require signing, provisioning and notarization secrets
+        if: steps.version.outputs.skip == 'false'
         env:
           MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
           MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
@@ -54,38 +58,43 @@ jobs:
           done
 
       - name: Import Developer ID certificate
+        if: steps.version.outputs.skip == 'false'
         uses: apple-actions/import-codesign-certs@v7
         with:
           p12-file-base64: ${{ secrets.MACOS_CERT_P12 }}
           p12-password: ${{ secrets.MACOS_CERT_PASSWORD }}
 
       - name: Write provisioning profile
+        if: steps.version.outputs.skip == 'false'
         env:
           MACOS_PROVISION_PROFILE: ${{ secrets.MACOS_PROVISION_PROFILE }}
         run: printf '%s' "$MACOS_PROVISION_PROFILE" | base64 --decode > "$RUNNER_TEMP/LanWhisk.provisionprofile"
 
       - name: Build release and update cask
+        if: steps.version.outputs.skip == 'false'
         run: make release
         env:
+          SHORT_VERSION: ${{ steps.version.outputs.version }}
           PROVISIONING_PROFILE: ${{ runner.temp }}/LanWhisk.provisionprofile
           NOTARY_APPLE_ID: ${{ secrets.APPLE_ID }}
           NOTARY_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           NOTARY_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           TAP_CASK: homebrew-lanwhisk/Casks/lanwhisk.rb
 
-      - name: Create GitHub release
-        run: gh release create "$RELEASE_TAG" LanWhisk.zip --target "$GITHUB_SHA" --generate-notes --title "$RELEASE_TAG"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+      - name: Create the tag and the GitHub release
+        if: steps.version.outputs.skip == 'false'
+        uses: MilosRandelovic/ci-actions/actions/release-github@main
+        with:
+          tag: ${{ steps.version.outputs.tag }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          changelog: CHANGELOG.md
+          assets: LanWhisk.zip
 
-      - name: Open cask update pull request
-        uses: peter-evans/create-pull-request@v8
+      - name: Open the cask update pull request
+        if: steps.version.outputs.skip == 'false'
+        uses: MilosRandelovic/ci-actions/actions/homebrew-tap-pr@main
         with:
           token: ${{ secrets.HOMEBREW_LANWHISK_PAT }}
+          tag: ${{ steps.version.outputs.tag }}
+          kind: cask
           path: homebrew-lanwhisk
-          commit-message: "Update Homebrew cask for release ${{ steps.version.outputs.tag }}"
-          title: "Update Homebrew cask for release ${{ steps.version.outputs.tag }}"
-          body: "Automated cask version and checksum update for ${{ steps.version.outputs.tag }}."
-          branch: release/update_cask_${{ steps.version.outputs.tag }}
-          delete-branch: true
