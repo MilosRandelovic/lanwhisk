@@ -112,7 +112,6 @@ final class ReleaseScriptTests: XCTestCase {
     // The real bundle assembly builds the app, so the copy lays out a bundle with the committed Info.plist in its place.
     let assembly = #"""
 
-      SHORT_VERSION="9.8.7"
       assemble_bundle() {
         printf 'assemble_bundle\n' >> "$FIXTURE_LOG"
         APP="$PWD/$APP_NAME.app"
@@ -140,7 +139,7 @@ final class ReleaseScriptTests: XCTestCase {
     var environment: [String: String] = [
       "PATH": commands.path + ":/usr/bin:/bin", "FIXTURE_FAILURE": failure, "FIXTURE_LOG": log.path, "FIXTURE_ROOT": root.path,
       "TMPDIR": temporary.path, "PROVISIONING_PROFILE": profile.path, "NOTARY_APPLE_ID": "fixture@example.invalid",
-      "NOTARY_TEAM_ID": "NOTARYTEAM", "NOTARY_PASSWORD": "fixture-password",
+      "NOTARY_TEAM_ID": "NOTARYTEAM", "NOTARY_PASSWORD": "fixture-password", "SHORT_VERSION": "9.8.7",
     ]
     if !defaultCask { environment["TAP_CASK"] = caskFile.path }
     for (name, value) in changes { environment[name] = value }
